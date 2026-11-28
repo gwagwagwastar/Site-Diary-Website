@@ -23,12 +23,14 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+    .photo-drop-active { outline: 3px dashed #d97706; outline-offset: -3px; background: #fffbeb; }
+    #item-modal > div { max-height: 95vh; overflow-y: auto; }
     @page { size: A4 portrait; margin: 12mm 12mm 14mm 12mm; }
     #a4-print-report { display: none; }
     @media print {
       html, body { width: 210mm !important; min-height: 297mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; color: #000 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       body { font-family: Arial, sans-serif !important; }
-      .no-print, header, #toast, #camera-modal, #defect-modal, #item-modal, #new-day-modal, #backup-modal, #photo-viewer-modal, #reset-modal, #prev-entries-modal, .fixed.bottom-4, main { display: none !important; }
+      .no-print, header, #toast, #camera-modal, #defect-modal, #item-modal, #new-day-modal, #backup-modal, #photo-viewer-modal, #reset-modal, #delete-date-modal, #prev-entries-modal, .fixed.bottom-4, main { display: none !important; }
       #export-modal { display: block !important; position: static !important; inset: auto !important; padding: 0 !important; margin: 0 !important; background: #fff !important; }
       #export-modal > div { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
       #export-modal > div > div:first-child, #export-modal > div > div:last-child, #export-preview-text { display: none !important; }
@@ -61,7 +63,7 @@
       .logbook-table th, .logbook-table td { border: 1px solid #000; padding: 2mm; vertical-align: top; overflow-wrap: anywhere; }
       .logbook-table th { text-align: center; font-weight: 700; background: #e7e6e6 !important; }
       .logbook-table tr { break-inside: avoid; page-break-inside: avoid; }
-      .col-no { width: 7mm; text-align: center; }
+      .logbook-table .col-no { width: 11mm; text-align: center; white-space: nowrap; overflow-wrap: normal; }
       .col-time { width: 20mm; text-align: center; }
       .col-activity { width: 54mm; }
       .col-participants { width: 34mm; }
@@ -174,6 +176,9 @@
           <button onclick="openNewDayModal()" class="text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-1.5 rounded-xl transition">
             + New Date
           </button>
+          <button type="button" onclick="openDeleteDateModal()" class="text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2.5 py-1.5 rounded-xl transition" title="Delete the selected diary date">
+            Delete Date
+          </button>
         </div>
       </div>
 
@@ -218,6 +223,11 @@
       </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="col-span-2 sm:col-span-4">
+          <label for="meta-project" class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Project name</label>
+          <input id="meta-project" type="text" onchange="updateMeta('project', this.value)"
+            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
         <div class="col-span-2 sm:col-span-1">
           <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Inspector</label>
           <input id="meta-inspector" type="text" onchange="updateMeta('inspector', this.value)"
@@ -518,8 +528,8 @@
           </select>
         </div>
         <div>
-          <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Photo Caption / Defect Tag (Applied to Batch)</label>
-          <input id="camera-caption-input" type="text" placeholder="e.g., Rebar spacing checked, Slump 175mm..."
+          <label class="block text-[11px] font-semibold text-slate-400 uppercase mb-1">Photo Caption / Defect Tag (Applied when added)</label>
+          <input id="camera-caption-input" type="text" oninput="updateCameraLiveOverlay()" placeholder="e.g., Rebar spacing checked, Slump 175mm..."
             class="w-full bg-slate-800 border border-slate-700 text-white rounded-xl px-3 py-2 text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
         </div>
       </div>
@@ -532,8 +542,8 @@
 
       <!-- Live Overlay Watermark Preview -->
       <div id="camera-live-overlay" class="absolute bottom-3 left-3 right-3 bg-slate-950/75 backdrop-blur-sm text-white px-3 py-2 rounded-xl border border-white/10 text-xs font-mono-code pointer-events-none">
-        <div class="text-amber-400 font-bold" id="overlay-inspector">17/11/2026</div>
-        <div class="text-slate-200 truncate" id="overlay-item-label">Inspection Item</div>
+        <div class="text-amber-400 font-bold" id="overlay-item-label">Inspection Item</div>
+        <div class="text-slate-200" id="overlay-caption"></div>
       </div>
 
       <!-- Fallback Message if Webcam Blocked / Unavailable -->
@@ -669,11 +679,11 @@
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Start time</label>
-            <div class="space-y-1.5"><input id="item-start-time" type="time" step="60" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"><button type="button" onclick="useCurrentTime('item-start-time')" class="w-full px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold">Use current time</button></div>
+            <div class="space-y-1.5"><input id="item-start-time-text" type="text" inputmode="numeric" placeholder="HH:MM" aria-label="Type start time in 24-hour HH:MM format" oninput="syncTypedTime('item-start-time')" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5 text-xs sm:text-sm"><input id="item-start-time" type="time" step="60" aria-label="Choose start time" onchange="syncPickedTime('item-start-time')" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900"><button type="button" onclick="useCurrentTime('item-start-time')" class="w-full px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold">Use current time</button></div>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">End time</label>
-            <div class="space-y-1.5"><input id="item-end-time" type="time" step="60" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"><button type="button" onclick="useCurrentTime('item-end-time')" class="w-full px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold">Use current time</button></div>
+            <div class="space-y-1.5"><input id="item-end-time-text" type="text" inputmode="numeric" placeholder="HH:MM" aria-label="Type end time in 24-hour HH:MM format" oninput="syncTypedTime('item-end-time')" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5 text-xs sm:text-sm"><input id="item-end-time" type="time" step="60" aria-label="Choose end time" onchange="syncPickedTime('item-end-time')" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-900"><button type="button" onclick="useCurrentTime('item-end-time')" class="w-full px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold">Use current time</button></div>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Check Mode</label>
@@ -880,7 +890,7 @@
       <textarea id="export-preview-text" rows="12" readonly
         class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono-code text-slate-800 focus:outline-none"></textarea>
       <div id="a4-print-report"></div>
-      <div class="no-print mt-3 text-[11px] text-slate-500">Print settings: Paper size <strong>A4</strong>. For physical printing, enable <strong>Two-sided / Duplex</strong> and use <strong>Flip on long edge</strong>.</div>
+      <div class="no-print mt-3 text-[11px] text-slate-500">Print settings: Paper size <strong>A4</strong>. Turn off <strong>Headers and footers</strong> in the browser print dialog to remove the website address and browser header. For physical printing, enable <strong>Two-sided / Duplex</strong> and use <strong>Flip on long edge</strong>.</div>
       <div class="flex flex-wrap items-center justify-end gap-2">
         <button onclick="printA4Diary()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800">
           🖨️ Export Personal Logbook PDF
@@ -904,6 +914,21 @@
       <div class="flex justify-end gap-2">
         <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
         <button onclick="confirmResetDay()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white">Reset Day</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="delete-date-modal" role="dialog" aria-modal="true" aria-labelledby="delete-date-title" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white max-w-sm w-full rounded-2xl p-5 shadow-2xl space-y-4">
+      <h3 id="delete-date-title" class="text-base font-extrabold text-slate-900">Delete selected diary date?</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Delete <strong id="delete-date-label"></strong> and all its entries, notes and photos? This cannot be undone.
+      </p>
+      <p id="delete-last-date-note" class="hidden text-xs text-slate-600">This is the last saved date. A blank diary for today will be created.</p>
+      <p class="text-xs text-slate-600">If encrypted sync is enabled, this deletion will also be synced; conflicting changes may need review.</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancel-delete-date" type="button" onclick="closeDeleteDateModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button id="confirm-delete-date" type="button" onclick="confirmDeleteDate()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white">Delete Date</button>
       </div>
     </div>
   </div>
@@ -1066,6 +1091,7 @@
         dateKey: normDate,
         updatedAt: Date.now(),
         meta: {
+          project: (previousMeta && previousMeta.project) || '',
           inspector: (previousMeta && previousMeta.inspector) || '',
           role: (previousMeta && previousMeta.role) || '',
           date: normDate,
@@ -1161,17 +1187,24 @@
 
     async function dbDeleteDiary(dateKey) {
       const norm = normalizeDateKey(dateKey);
+      let db;
       try {
-        const db = await openPhoneDB();
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, 'readwrite');
-          tx.objectStore(STORE_NAME).delete(norm);
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
-        });
+        db = await openPhoneDB();
       } catch (err) {
-        localStorage.removeItem('qcs_fallback_' + norm);
+        const fallbackKey = 'qcs_fallback_' + norm;
+        if (localStorage.getItem(fallbackKey) === null) throw err;
+        localStorage.removeItem(fallbackKey);
+        window.dispatchEvent(new Event('diary-saved'));
+        return;
       }
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(norm);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error('Diary deletion was cancelled'));
+      });
+      localStorage.removeItem('qcs_fallback_' + norm);
       window.dispatchEvent(new Event('diary-saved'));
     }
 
@@ -1208,7 +1241,7 @@
       const preferredDate = localStorage.getItem(ACTIVE_DATE_KEY) || getTodayDateKey();
       const todayKey = getTodayDateKey();
       let todayDiary = await dbGetDiary(todayKey);
-      if (!todayDiary) {
+      if (!todayDiary && localStorage.getItem('qcs_deleted_today') !== todayKey) {
         todayDiary = buildDefaultDiaryForDate(todayKey, appState && appState.meta ? appState.meta : null);
         await dbPutDiary(todayDiary);
         diaryCache = await dbGetAllDiaries();
@@ -1273,6 +1306,71 @@
       localStorage.setItem(ACTIVE_DATE_KEY, appState.dateKey);
       initUI();
       showToast(`Loaded diary for ${appState.dateKey}`);
+    }
+
+    var pendingDeleteDate = null;
+
+    function openDeleteDateModal() {
+      pendingDeleteDate = appState.dateKey;
+      document.getElementById('delete-date-label').textContent = pendingDeleteDate;
+      document.getElementById('delete-last-date-note').classList.toggle('hidden', diaryCache.length > 1);
+      const modal = document.getElementById('delete-date-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('confirm-delete-date').focus();
+    }
+
+    function closeDeleteDateModal() {
+      const modal = document.getElementById('delete-date-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingDeleteDate = null;
+    }
+
+    async function confirmDeleteDate() {
+      const dateKey = pendingDeleteDate;
+      if (!dateKey || appState.dateKey !== dateKey) {
+        closeDeleteDateModal();
+        showToast('The selected date changed; please confirm again', '⚠️');
+        return;
+      }
+      const button = document.getElementById('confirm-delete-date');
+      const cancelButton = document.getElementById('cancel-delete-date');
+      button.disabled = true;
+      cancelButton.disabled = true;
+      let deleted = false;
+      let markedToday = false;
+      const previousDeletedToday = localStorage.getItem('qcs_deleted_today');
+      try {
+        const remaining = diaryCache.filter(d => d.dateKey !== dateKey);
+        if (dateKey === getTodayDateKey() && remaining.length) {
+          localStorage.setItem('qcs_deleted_today', dateKey);
+          markedToday = true;
+        }
+        await dbDeleteDiary(dateKey);
+        deleted = true;
+        if (remaining.length) {
+          appState = remaining.find(d => d.dateKey === getTodayDateKey()) || remaining[0];
+        } else {
+          appState = buildDefaultDiaryForDate(getTodayDateKey(), null);
+          await dbPutDiary(appState);
+        }
+        diaryCache = await dbGetAllDiaries();
+        localStorage.setItem(ACTIVE_DATE_KEY, appState.dateKey);
+        closeDeleteDateModal();
+        initUI();
+        showToast(`Deleted diary for ${dateKey}`);
+      } catch (error) {
+        if (markedToday && !deleted) {
+          if (previousDeletedToday === null) localStorage.removeItem('qcs_deleted_today');
+          else localStorage.setItem('qcs_deleted_today', previousDeletedToday);
+        }
+        console.error('Diary date deletion failed:', error);
+        showToast(deleted ? `Date deleted, but reopening the diary failed: ${error.message}. Reload the page.` : `Could not delete diary: ${error.message}`, '⚠️');
+      } finally {
+        button.disabled = false;
+        cancelButton.disabled = false;
+      }
     }
 
     async function handleDateChange(newDateRaw) {
@@ -1377,6 +1475,7 @@
       }
 
       const fresh = buildDefaultDiaryForDate(targetDate, appState && appState.meta ? appState.meta : null);
+      if (targetDate === getTodayDateKey()) localStorage.removeItem('qcs_deleted_today');
       if (copyItems && appState.inspections.length > 0) {
         fresh.inspections = appState.inspections.map((item, idx) => {
           const entryType = inferEntryType(item);
@@ -1422,6 +1521,7 @@
         const t = getTodayDateKey().split('/');
         todayBtn.textContent = `+ Today (${t[0]}/${t[1]})`;
       }
+      document.getElementById('meta-project').value = appState.meta.project || '';
       document.getElementById('meta-inspector').value = appState.meta.inspector || '';
       document.getElementById('meta-role').value = appState.meta.role || '';
       document.getElementById('meta-date').value = appState.meta.date || '17/11/2026';
@@ -1568,6 +1668,20 @@
     function buildInspectionCard(item, indexNumber) {
       const card = document.createElement('article');
       card.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3 transition hover:border-slate-300';
+      card.addEventListener('dragover', event => {
+        if (!Array.from(event.dataTransfer.types).includes('Files')) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        card.classList.add('photo-drop-active');
+      });
+      card.addEventListener('dragleave', event => {
+        if (!card.contains(event.relatedTarget)) card.classList.remove('photo-drop-active');
+      });
+      card.addEventListener('drop', event => {
+        event.preventDefault();
+        card.classList.remove('photo-drop-active');
+        attachDroppedPhotos(item.id, Array.from(event.dataTransfer.files));
+      });
 
       const defectCount = item.defects ? item.defects.length : 0;
       const photoCount = item.photos ? item.photos.length : 0;
@@ -1669,7 +1783,7 @@
           </div>
 
           <div class="flex items-center gap-1 shrink-0 no-print">
-            <button onclick="openCameraModal('${item.id}')" title="Take Photo for this item"
+            <button onclick="openCameraModal('${item.id}')" title="Take or select photos for this item" aria-label="Take or select photos for this item"
               class="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 active:scale-95 transition flex items-center gap-1">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -1719,6 +1833,7 @@
 
         <!-- Attached Site Photos -->
         ${photosHTML}
+        <div class="text-xs text-slate-500">Drop photos here, or use the camera button to select photos.</div>
       `;
 
       return card;
@@ -1730,6 +1845,7 @@
     var mediaStream = null;
     var currentFacingMode = 'environment';
     var batchPhotoQueue = []; // Holds multiple watermarked photos ready to attach in one go
+    var cameraSession = 0;
 
     function populateCameraInspectionSelect(preselectId) {
       const select = document.getElementById('camera-inspection-select');
@@ -1751,10 +1867,9 @@
     function updateCameraLiveOverlay() {
       const select = document.getElementById('camera-inspection-select');
       const selectedItem = appState.inspections.find(i => i.id === select.value);
-      document.getElementById('overlay-inspector').textContent =
-        `${appState.meta.inspector} (${appState.meta.role}) | ${appState.meta.date} ${appState.meta.weather} ${appState.meta.temp}`;
       document.getElementById('overlay-item-label').textContent =
-        selectedItem ? `[${selectedItem.session}] ${selectedItem.title}` : 'Site Inspection';
+        selectedItem ? selectedItem.title : 'Site Inspection';
+      document.getElementById('overlay-caption').textContent = document.getElementById('camera-caption-input').value.trim();
     }
 
     async function openCameraModal(preselectItemId = null) {
@@ -1764,8 +1879,10 @@
         return;
       }
 
+      cameraSession++;
       populateCameraInspectionSelect(preselectItemId);
       document.getElementById('camera-caption-input').value = '';
+      updateCameraLiveOverlay();
       batchPhotoQueue = [];
       renderBatchQueueUI();
 
@@ -1834,53 +1951,109 @@
         showToast('Camera stream not ready—use + Multi-Select if blocked', '⚠️');
         return;
       }
-      const watermarkedUrl = generateWatermarkedDataUrl(video, video.videoWidth, video.videoHeight);
+      const selectedItem = appState.inspections.find(i => i.id === document.getElementById('camera-inspection-select').value);
+      if (!selectedItem) {
+        showToast('Select an inspection item first', '⚠️');
+        return;
+      }
+      const caption = document.getElementById('camera-caption-input').value.trim();
+      const watermarkedUrl = generateWatermarkedDataUrl(video, video.videoWidth, video.videoHeight, selectedItem, caption);
       const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       batchPhotoQueue.push({
         id: 'q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         dataUrl: watermarkedUrl,
-        caption: document.getElementById('camera-caption-input').value.trim(),
+        caption,
         timeOnly: nowTime
       });
       renderBatchQueueUI();
       showToast(`Photo ${batchPhotoQueue.length} added to queue`);
     }
 
-    function handleFallbackFiles(event) {
+    async function handleFallbackFiles(event) {
       const files = Array.from(event.target.files || []);
       if (!files.length) return;
-
-      let processed = 0;
-      files.forEach((file, idx) => {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          const img = new Image();
-          img.onload = function() {
-            const watermarkedUrl = generateWatermarkedDataUrl(img, img.width, img.height);
-            const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            batchPhotoQueue.push({
-              id: 'q-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 6),
-              dataUrl: watermarkedUrl,
-              caption: document.getElementById('camera-caption-input').value.trim(),
-              timeOnly: nowTime
-            });
-            processed++;
-            if (processed === files.length) {
-              renderBatchQueueUI();
-              showToast(`Added ${files.length} photo(s) to queue`);
-            }
-          };
-          img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-
-      // Reset file input so user can add even more batches if desired
       event.target.value = '';
+      const targetItem = appState.inspections.find(i => i.id === document.getElementById('camera-inspection-select').value);
+      if (!targetItem) {
+        showToast('Select an inspection item first', '⚠️');
+        return;
+      }
+      const caption = document.getElementById('camera-caption-input').value.trim();
+      const session = cameraSession;
+      try {
+        const photos = await preparePhotoFiles(files, targetItem, caption);
+        if (session !== cameraSession || document.getElementById('camera-modal').classList.contains('hidden') ||
+            document.getElementById('camera-inspection-select').value !== targetItem.id) {
+          showToast('Photo selection cancelled because the camera target changed', '⚠️');
+          return;
+        }
+        batchPhotoQueue.push(...photos);
+        renderBatchQueueUI();
+        showToast(`Added ${photos.length} photo(s) to queue`);
+      } catch (error) {
+        console.error('Photo selection failed:', error);
+        showToast(`Could not add photos: ${error.message}`, '⚠️');
+      }
     }
 
-    function generateWatermarkedDataUrl(sourceElement, srcW, srcH) {
-      const canvas = document.getElementById('camera-canvas');
+    async function preparePhotoFiles(files, item, caption) {
+      if (!files.length || files.some(file => !file.type.startsWith('image/'))) {
+        throw new Error('Please select image files only');
+      }
+      return Promise.all(files.map(file => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error(`Could not decode ${file.name}`));
+          img.onload = () => {
+            try {
+              const timeOnly = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              resolve({
+                id: 'photo-' + Date.now() + '-' + Math.random().toString(36).slice(2),
+                dataUrl: generateWatermarkedDataUrl(img, img.width, img.height, item, caption),
+                caption,
+                timeOnly
+              });
+            } catch (error) {
+              reject(error);
+            }
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      })));
+    }
+
+    async function attachDroppedPhotos(itemId, files) {
+      const diary = appState;
+      const item = diary.inspections.find(i => i.id === itemId);
+      if (!item) {
+        showToast('Inspection entry no longer exists', '⚠️');
+        return;
+      }
+      try {
+        const photos = await preparePhotoFiles(files, item, '');
+        if (appState !== diary || !diary.inspections.includes(item)) {
+          showToast('Photos were not attached because the diary or entry changed', '⚠️');
+          return;
+        }
+        if (!item.photos) item.photos = [];
+        photos.forEach(photo => {
+          photo.timestamp = `${diary.meta.date} ${photo.timeOnly}`;
+          item.photos.push(photo);
+        });
+        await saveState(false);
+        renderInspections();
+        showToast(`Attached ${photos.length} photo(s) to ${item.title}`);
+      } catch (error) {
+        console.error('Photo drop failed:', error);
+        showToast(`Could not attach photos: ${error.message}`, '⚠️');
+      }
+    }
+
+    function generateWatermarkedDataUrl(sourceElement, srcW, srcH, item, caption) {
+      const canvas = document.createElement('canvas');
 
       // Scale down reasonably to keep storage fast & crisp (max 1024px)
       const maxDim = 1024;
@@ -1903,36 +2076,31 @@
       // Draw captured frame
       ctx.drawImage(sourceElement, 0, 0, targetW, targetH);
 
-      // Draw construction site watermark banner at the bottom
-      const select = document.getElementById('camera-inspection-select');
-      const selectedItem = appState.inspections.find(i => i.id === select.value);
-      const caption = document.getElementById('camera-caption-input').value.trim();
-      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-      const bannerHeight = Math.max(68, Math.round(targetH * 0.12));
+      const fontSize = Math.max(10, Math.min(24, Math.round(targetW * 0.022)));
+      ctx.font = `600 ${fontSize}px sans-serif`;
+      const text = caption ? `${item.title} — ${caption}` : item.title;
+      const lines = [];
+      let line = '';
+      for (const word of text.split(/\s+/)) {
+        const next = line ? `${line} ${word}` : word;
+        if (line && ctx.measureText(next).width > targetW - 30) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = next;
+        }
+      }
+      if (line) lines.push(line);
+      const lineHeight = fontSize * 1.3;
+      const bannerHeight = Math.min(targetH, Math.ceil(lines.length * lineHeight + 20));
       ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
       ctx.fillRect(0, targetH - bannerHeight, targetW, bannerHeight);
-
-      // Amber accent stripe
       ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(0, targetH - bannerHeight, 8, bannerHeight);
-
-      const fontSizePrimary = Math.max(14, Math.round(targetW * 0.022));
-      const fontSizeSecondary = Math.max(12, Math.round(targetW * 0.018));
-
-      ctx.fillStyle = '#fbbf24';
-      ctx.font = `bold ${fontSizePrimary}px "JetBrains Mono", monospace`;
-      ctx.fillText(
-        `${appState.meta.inspector} (${appState.meta.role}) | ${appState.meta.date} ${nowTime} | ${appState.meta.weather} ${appState.meta.temp}`,
-        20,
-        targetH - bannerHeight + Math.round(bannerHeight * 0.42)
-      );
-
+      ctx.fillRect(0, targetH - bannerHeight, 5, bannerHeight);
       ctx.fillStyle = '#f8fafc';
-      ctx.font = `600 ${fontSizeSecondary}px "Inter", sans-serif`;
-      const itemLabel = selectedItem ? `[${selectedItem.session}] ${selectedItem.title}` : 'Site Inspection';
-      const fullLine2 = caption ? `${itemLabel} — ${caption}` : itemLabel;
-      ctx.fillText(fullLine2, 20, targetH - bannerHeight + Math.round(bannerHeight * 0.80));
+      lines.forEach((textLine, index) => {
+        ctx.fillText(textLine, 15, targetH - bannerHeight + 10 + fontSize + index * lineHeight, Math.max(1, targetW - 25));
+      });
 
       return canvas.toDataURL('image/jpeg', 0.86);
     }
@@ -1943,6 +2111,7 @@
       const countEl = document.getElementById('batch-queue-count');
       const attachBtn = document.getElementById('attach-queue-btn');
       const attachBtnCount = document.getElementById('attach-queue-btn-count');
+      document.getElementById('camera-inspection-select').disabled = batchPhotoQueue.length > 0;
 
       if (batchPhotoQueue.length === 0) {
         bar.classList.add('hidden');
@@ -1987,13 +2156,11 @@
       }
 
       if (!targetItem.photos) targetItem.photos = [];
-      const captionOverride = document.getElementById('camera-caption-input').value.trim();
-
       batchPhotoQueue.forEach((p, idx) => {
         targetItem.photos.push({
           id: 'photo-' + Date.now() + '-' + idx,
           dataUrl: p.dataUrl,
-          caption: captionOverride || p.caption || '',
+          caption: p.caption || '',
           timeOnly: p.timeOnly,
           timestamp: `${appState.meta.date} ${p.timeOnly}`
         });
@@ -2008,6 +2175,7 @@
     }
 
     function closeCameraModal() {
+      cameraSession++;
       stopCameraStream();
       const modal = document.getElementById('camera-modal');
       modal.classList.add('hidden');
@@ -2053,6 +2221,7 @@
 
     function openExportModal() {
       const lines = [];
+      if (appState.meta.project) lines.push(`Project: ${appState.meta.project}`);
       lines.push(`${appState.meta.inspector} (${appState.meta.role})`);
       lines.push(`Date: ${appState.meta.date} | Weather: ${appState.meta.weather} (${appState.meta.temp})`);
       lines.push('==================================================');
@@ -2175,7 +2344,9 @@
     }
     function printA4Diary() {
       buildA4PrintReport();
-      document.title = `Site_Diary_${dateStrToISO(appState.dateKey)}_A4_Duplex`;
+      const originalTitle = document.title;
+      document.title = appState.meta.project || 'Site Diary';
+      window.addEventListener('afterprint', () => { document.title = originalTitle; }, { once: true });
       setTimeout(() => window.print(), 100);
     }
     
@@ -2433,6 +2604,8 @@
       document.getElementById('item-session-select').value = defaultSession;
       document.getElementById('item-start-time').value = '';
       document.getElementById('item-end-time').value = '';
+      syncPickedTime('item-start-time');
+      syncPickedTime('item-end-time');
       document.getElementById('item-type-select').value = 'Inspection';
       document.getElementById('item-category-select').value = 'Rebar Fixing';
       syncStatusOptionsForType('modal', 'Accepted with comments');
@@ -2461,6 +2634,8 @@
       document.getElementById('item-session-select').value = item.session || 'Afternoon';
       document.getElementById('item-start-time').value = item.startTime || '';
       document.getElementById('item-end-time').value = item.endTime || '';
+      syncPickedTime('item-start-time');
+      syncPickedTime('item-end-time');
       document.getElementById('item-type-select').value = entryType;
       document.getElementById('item-category-select').value = inspectionCategory;
       syncStatusOptionsForType('modal', item.status || defaultStatus);
@@ -2474,6 +2649,17 @@
       const modal = document.getElementById('item-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+    }
+
+    function syncTypedTime(inputId) {
+      const value = document.getElementById(inputId + '-text').value.trim();
+      if (!value || /^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+        document.getElementById(inputId).value = value;
+      }
+    }
+
+    function syncPickedTime(inputId) {
+      document.getElementById(inputId + '-text').value = document.getElementById(inputId).value;
     }
 
     function useCurrentTime(inputId) {
@@ -2496,8 +2682,8 @@
     async function saveInspectionItem(openCameraAfter = false) {
       const editId = document.getElementById('edit-item-id').value;
       const session = document.getElementById('item-session-select').value;
-      const startTime = document.getElementById('item-start-time').value;
-      const endTime = document.getElementById('item-end-time').value;
+      const startTime = document.getElementById('item-start-time-text').value.trim();
+      const endTime = document.getElementById('item-end-time-text').value.trim();
       const entryType = document.getElementById('item-type-select').value;
       const inspectionCategory = document.getElementById('item-category-select').value;
       const status = document.getElementById('item-status-select').value;
@@ -2507,6 +2693,16 @@
       const foremanPresent = document.getElementById('item-foreman-check').checked;
       const attendeeNote = document.getElementById('item-attendee-note').value.trim();
 
+      for (const id of ['item-start-time', 'item-end-time']) {
+        const textInput = document.getElementById(id + '-text');
+        const value = textInput.value.trim();
+        if (value && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+          showToast('Enter time in 24-hour HH:MM format', '⚠️');
+          textInput.focus();
+          return;
+        }
+        document.getElementById(id).value = value;
+      }
       if (!title) {
         showToast('Please enter location or activity', '⚠️');
         return;
