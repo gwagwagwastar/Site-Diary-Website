@@ -4,7 +4,7 @@
   const text = message => { el('status').textContent = message; };
   const encoder = new TextEncoder();
   const magic = 'QCSD1';
-  const limit = 20 * 1024 * 1024;
+  const limit = 50 * 1024 * 1024;
   const repoSetting = `diary-repository:${location.pathname.replace(/index\.html$/, '')}`;
   let session, timer;
   el('repo').value = localStorage.getItem(repoSetting) || '';
@@ -26,7 +26,7 @@
   }
   async function seal(s, records) {
     const bytes = encoder.encode(JSON.stringify(records));
-    if (bytes.length + 49 > limit) throw Error('Vault exceeds 20 MiB. Keep a local backup; sync has not written this change.');
+    if (bytes.length + 49 > limit) throw Error('Vault exceeds 50 MiB. Keep a local backup; sync has not written this change.');
     const salt = s.salt ? decode(s.salt) : crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const cipher = await crypto.subtle.encrypt({name:'AES-GCM', iv}, await keyFor(s, salt), bytes);
@@ -123,7 +123,7 @@
     const base = await read(db, 'syncBases', baseKey);
     const info = await api(s, `${path}?ref=${encodeURIComponent(branch)}`, {}, true);
     if (!info && base) throw Error('The previous vault is missing. Restore it from Git history before syncing.');
-    if (info && (info.type !== 'file' || !/^[0-9a-f]{40}$/.test(info.sha) || info.size > limit)) throw Error('Unsupported vault file or vault exceeds 20 MiB.');
+    if (info && (info.type !== 'file' || !/^[0-9a-f]{40}$/.test(info.sha) || info.size > limit)) throw Error('Unsupported vault file or vault exceeds 50 MiB.');
     let remote = new Map();
     if (info) {
       if (s.remoteSha === info.sha) remote = s.remote;
